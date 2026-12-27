@@ -1,0 +1,68 @@
+[
+  {
+    "id": "aurora",
+    "name": "Aurora",
+    "author": "Norach1",
+    "description": "Northern lights behind frosted panels. By day, a pale dawn sky.",
+    "repo": "Norach1/mindos-theme-aurora",
+    "modes": [
+      "dark",
+      "light"
+    ]
+  },
+  {
+    "id": "blueprint",
+    "name": "Blueprint",
+    "author": "Norach1",
+    "description": "White lines on drafting blue, over a measured grid. By day, blue ink on graph paper.",
+    "repo": "Norach1/mindos-theme-blueprint",
+    "modes": [
+      "dark",
+      "light"
+    ]
+  },
+  {
+    "id": "neon-grid",
+    "name": "Neon Grid",
+    "author": "Norach1",
+    "description": "Black glass and electric cyan, with glowing headings and magenta tags. By day, cold steel and deep cyan.",
+    "repo": "Norach1/mindos-theme-neon-grid",
+    "modes": [
+      "dark",
+      "light"
+    ]
+  },
+  {
+    "id": "phosphor",
+    "name": "Phosphor",
+    "author": "Norach1",
+    "description": "A green phosphor terminal with scanlines. By day, green-bar printer paper with its punched edge.",
+    "repo": "Norach1/mindos-theme-phosphor",
+    "modes": [
+      "dark",
+      "light"
+    ]
+  },
+  {
+    "id": "riso",
+    "name": "Riso",
+    "author": "Norach1",
+    "description": "Two-ink risograph print: thick outlines, hard shadows and a slightly misaligned pink.",
+    "repo": "Norach1/mindos-theme-riso",
+    "modes": [
+      "light",
+      "dark"
+    ]
+  },
+  {
+    "id": "typewriter",
+    "name": "Typewriter",
+    "author": "Norach1",
+    "description": "Typed on cream paper with a red ribbon. By night, the same letter on carbon paper.",
+    "repo": "Norach1/mindos-theme-typewriter",
+    "modes": [
+      "light",
+      "dark"
+    ]
+  }
+]

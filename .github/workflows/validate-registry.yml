@@ -1,0 +1,60 @@
+name: Validate registry
+
+# Offline check of all three registry files, for EVERY change to them:
+# submissions, entry fixes, removals and blocked versions alike. Needs no
+# network and no token beyond reading this repository.
+#
+# SECURITY: on pull requests the validator comes from the BASE commit; the
+# pull request contributes only the three JSON files, read as data. No
+# dependencies are installed.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - community-themes.json
+      - community-themes-removed.json
+      - community-theme-deprecation.json
+  push:
+    branches: [main]
+    paths:
+      - community-themes.json
+      - community-themes-removed.json
+      - community-theme-deprecation.json
+      - scripts/**
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the validator (base commit on pull requests)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
+          path: base
+          persist-credentials: false
+      - name: Check out the registry files to check
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: data
+          persist-credentials: false
+          sparse-checkout: |
+            /community-themes.json
+            /community-themes-removed.json
+            /community-theme-deprecation.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Validate
+        run: |
+          for file in community-themes.json community-themes-removed.json community-theme-deprecation.json; do
+            if [ -L "data/$file" ] || { [ -e "data/$file" ] && [ ! -f "data/$file" ]; }; then
+              echo "$file must be a regular file." >&2
+              exit 1
+            fi
+          done
+          node base/scripts/validate-registry.mjs --dir data

@@ -1,0 +1,106 @@
+name: Validate theme entry
+
+# Checks a pull request that adds a theme to community-themes.json, and
+# comments the result on the pull request.
+#
+# SECURITY: `pull_request_target` runs in the context of this repository, so:
+# - The validator comes from the BASE branch (base/). The pull request
+#   contributes exactly one file, community-themes.json (pr/), checked out at
+#   the event's head commit and only ever read as JSON data. Nothing from the
+#   pull request is executed, installed or built, and no dependencies are
+#   installed at all.
+# - The job that touches pull request data can only READ. Only the second
+#   job, which runs no checkout and no pull request code, can comment.
+# - Pull request values reach shell steps only through `env:`, never through
+#   `${{ }}` inside `run:`. The report travels between jobs as base64, so its
+#   content can't forge other step outputs.
+# - Third-party actions are pinned to full commit SHAs. Update them
+#   deliberately (check the release, then replace SHA and comment together).
+# - No secrets are used: only the automatic GITHUB_TOKEN, scoped per job.
+on:
+  pull_request_target:
+    branches: [main]
+    paths:
+      - community-themes.json
+
+permissions: {}
+
+concurrency:
+  group: validate-theme-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # list the pull request's changed files
+    outputs:
+      report: ${{ steps.validate.outputs.report }}
+    steps:
+      - name: Check out the base branch (trusted validator)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: base
+          persist-credentials: false
+      - name: Check out the pull request's community-themes.json (data only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+          sparse-checkout: /community-themes.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: List changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' > changed-files.txt
+          # The list is read from the pull request as it is NOW; make sure that is
+          # still the commit checked out above (a newer push reruns this check).
+          current="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.head.sha')"
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "The pull request changed while it was being checked; the newer run decides." >&2
+            exit 1
+          fi
+      - name: Validate
+        id: validate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_DIR: base
+          PR_DIR: pr
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          # Passed through the environment, never interpolated into the script.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          REPORT_FILE: report.md
+        run: |
+          printf '%s' "$PR_BODY" > pr-body.txt
+          status=0
+          CHANGED_FILES="$(cat changed-files.txt)" PR_BODY_FILE=pr-body.txt node base/scripts/validate-theme-entry.mjs || status=$?
+          if [ -s report.md ]; then
+            printf 'report=%s\n' "$(base64 -w0 report.md)" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+
+  comment:
+    needs: validate
+    if: always() && needs.validate.outputs.report != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # comment the result
+    steps:
+      - name: Comment the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPORT: ${{ needs.validate.outputs.report }}
+        run: |
+          printf '%s' "$REPORT" | base64 -d > report.md
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file report.md --edit-last || gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file report.md
